@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "timelog"
+version = "0.1.0"
+description = "Turn Git commits into timesheet entries using a local LLM"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["typer>=0.12", "rich>=13.7", "openai>=1.40",
+                "pydantic>=2.7", "openpyxl>=3.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-mock>=3.12"]
+
+[project.scripts]
+timelog = "timelog.cli:app"
+
+[tool.setuptools]
+packages = ["timelog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
