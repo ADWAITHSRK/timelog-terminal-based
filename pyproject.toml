@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "timelog"
-version = "0.1.0"
+version = "1.0.0"
 description = "Turn Git commits into timesheet entries using a local LLM"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +13,7 @@ dependencies = ["typer>=0.12", "rich>=13.7", "openai>=1.40",
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-mock>=3.12"]
+google = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]   # `timelog day` live chat/meetings
 
 [project.scripts]
 timelog = "timelog.cli:app"

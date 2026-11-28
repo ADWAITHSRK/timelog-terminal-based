@@ -5,3 +5,26 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+venv/
+
+# Google OAuth client + sign-in tokens (meet-report / timelog day)
+credentials.json
+token.json
+chat_token.json
+scripts/.gitlab-token
+
+# Private office values for scripts/setup.sh (see setup.local.example.sh)
+scripts/setup.local.sh
+# Any env / key files
+.env
+.env.*
+*.pem
+*.key
+
+# Personal data written by the meet-report scripts / timelog (chats, meetings)
+meet-report/*.csv
+meet-report/*.txt
+meet-report/venv/
+.~lock.*#
+timelog_*.md
+*.xlsx

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fnmatch
 import subprocess
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from .models import CommitInfo, FileChange
@@ -187,3 +188,38 @@ def range_commits(spec: str, cwd: Path, skip_merges: bool = True) -> list[str]:
     resolve_commit(a or "HEAD", cwd)
     resolve_commit(b or "HEAD", cwd)
     return _rev_list([spec], cwd, skip_merges)
+
+
+def day_commits(day: date, cwd: Path, author: str | None = None,
+                skip_merges: bool = True) -> list[str]:
+    """Commits on any local branch or remote-tracking ref whose *author date* falls
+    on `day` (local time), oldest first. `author` is matched like `git log --author`."""
+    repo_root(cwd)
+    tz = datetime.now().astimezone().tzinfo
+    start = datetime.combine(day, time.min, tzinfo=tz)
+    end = start + timedelta(days=1)
+    # Committer date >= author date, so --since on it never drops a match.
+    args = ["log", "--all", "--reverse", f"--since={start.isoformat()}", "--format=%H %aI"]
+    if skip_merges:
+        args.append("--no-merges")
+    if author:
+        args.append(f"--author={author}")
+    out = []
+    for line in git(args, cwd).splitlines():
+        sha, _, when = line.partition(" ")
+        if sha and start <= datetime.fromisoformat(when) < end and sha not in out:
+            out.append(sha)
+    return out
+
+
+def git_email(cwd: Path) -> str:
+    """`git config user.email` for this repo, or "" if unset / not a repo."""
+    return git_setting("user.email", cwd)
+
+
+def git_setting(key: str, cwd: Path) -> str:
+    """`git config <key>` as seen from `cwd` (repo, else global), or ""."""
+    try:
+        return git(["config", key], cwd).strip()
+    except GitError:
+        return ""

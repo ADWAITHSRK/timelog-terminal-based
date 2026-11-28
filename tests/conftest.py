@@ -98,4 +98,69 @@ def isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "cfg" / "config.toml"
     monkeypatch.setenv("TIMELOG_CONFIG", str(path))
     monkeypatch.delenv("TIMELOG_API_KEY", raising=False)
+    monkeypatch.delenv("GITLAB_TOKEN", raising=False)
     return path
+
+
+@pytest.fixture(autouse=True)
+def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Never touch the developer's real timelog database during tests."""
+    path = tmp_path / "data" / "timelog.db"
+    monkeypatch.setenv("TIMELOG_DB", str(path))
+    return path
+
+
+# ------------------------------------------------------------------ fake LLM
+class _Msg:
+    def __init__(self, content): self.message = type("M", (), {"content": content})()
+
+
+class FakeClient:
+    """Stands in for `openai.OpenAI`. `responder(messages) -> str | Exception`."""
+
+    def __init__(self):
+        self.calls: list[list[dict]] = []
+        self.responder = default_responder
+        self.chat = type("Chat", (), {})()
+        self.chat.completions = type("Completions", (), {})()
+        self.chat.completions.create = self._create
+        self.model_ids = ["qwen2.5-coder-14b-instruct", "other-model"]
+        self.models = type("Models", (), {})()
+        self.models.list = lambda: [type("M", (), {"id": i})() for i in self.model_ids]
+
+    def _create(self, model, messages, temperature):
+        self.calls.append(list(messages))
+        out = self.responder(messages)
+        if isinstance(out, BaseException):
+            raise out
+        return type("R", (), {"choices": [_Msg(out)]})()
+
+
+def default_responder(messages) -> str:
+    import json
+    import re
+    system, user = messages[0]["content"], messages[-1]["content"]
+    if "summarise the work done on a Git branch" in system:
+        return json.dumps({"summary": "Adds login.", "completed": ["login"],
+                           "pending": ["rate limiting"], "next_steps": ["add refresh token"]})
+    m = re.search(r"Commit message:\n(.*?)\n", user)
+    title = m.group(1) if m else "Work"
+    return "```json\n" + json.dumps({
+        "task_title": title, "details": f"Did: {title}.", "category": "feature",
+        "subtasks": ["write code"], "complexity": "low", "estimated_hours": 1.25,
+        "estimate_reason": "small change"}) + "\n```"
+
+
+@pytest.fixture
+def fake_client() -> FakeClient:
+    return FakeClient()
+
+
+@pytest.fixture
+def fake_llm(fake_client, monkeypatch):
+    """Patch the CLI so every command talks to the fake client."""
+    from timelog import cli
+    from timelog.llm import LLM
+    monkeypatch.setattr(cli, "make_llm",
+                        lambda cfg: LLM(cfg.llm, client=fake_client, sleep=lambda s: None))
+    return fake_client

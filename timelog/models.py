@@ -65,6 +65,7 @@ class TimelogEntry(BaseModel):       # what we save and export
     hours: float
     estimate_reason: str
     edited: bool = False
+    needs_review: bool = False       # fallback entry: LLM answer was unusable
 
 
 class BranchSummary(BaseModel):      # LLM output for a whole branch
@@ -72,3 +73,51 @@ class BranchSummary(BaseModel):      # LLM output for a whole branch
     completed: list[str]
     pending: list[str]
     next_steps: list[str]
+
+
+# ------------------------------------------------------------------ daily timelog
+DaySource = Literal["commit", "meeting", "chat", "mixed", "standup", "other"]
+
+
+class ChatMessage(BaseModel):
+    time: str                        # HH:MM local
+    chat: str                        # space name / "Direct message"
+    text: str
+
+
+class Meeting(BaseModel):
+    start: str                       # HH:MM local
+    end: str
+    minutes: int
+    title: str
+    status: str = ""                 # accepted / needsAction / organizer ...
+
+
+class DayTask(BaseModel):            # one line of the final daily timelog
+    task: str = Field(max_length=160)
+    details: str = ""
+    source: DaySource = "other"
+    hours: float = Field(ge=0, le=12)
+    commits: list[str] = []          # short SHAs this task covers
+
+
+class DayLLMResult(BaseModel):       # what the LLM must return for a day
+    tasks: list[DayTask]
+    summary: str
+
+
+class DayTimelog(BaseModel):         # what `timelog day` prints / saves
+    day: str                         # YYYY-MM-DD
+    email: str
+    active: bool
+    tasks: list[DayTask] = []
+    summary: str = ""
+    commits: list[TimelogEntry] = []
+    meetings: list[Meeting] = []
+    chat_count: int = 0
+    warnings: list[str] = []
+    needs_review: bool = False       # final LLM answer was unusable → built without it
+
+    @property
+    def total(self) -> float:
+        return round(sum(t.hours for t in self.tasks), 2)
